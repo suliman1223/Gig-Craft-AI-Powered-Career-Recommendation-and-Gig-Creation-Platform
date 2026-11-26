@@ -1,0 +1,302 @@
+COMSATS University Islamabad, Abbottabad Campus
+Project Proposal (SCOPE DOCUMENT)
+for
+Gig Craft AI – Powered Career Recommendation and Gig Creation PlatformVersion 1.0
+By
+Esa KhanCIIT/ SP23-BCS-011/ATD
+Suliman Khan       CIIT/ SP23-BCS-149/ATD
+Maaz Khan           CIIT/ SP23-BCS-134/ATD
+SupervisorDr. Fiaz Gul Khan
+         Bachelor of Science in Computer Science (2023-2027)
+No.
+Comment
+Action 
+SCOPE DOCUMENT REVSION HISTORY
+Supervisor Signature
+Date:
+Table of Contents
+Abstract4
+Introduction5
+Problem Statement5
+Problem Solution for Proposed System6
+Related System Analysis/Literature Review6
+Advantages / Benefits of Proposed System7
+Scope7
+Modules7
+Module 1: User Authentication7
+Module 2: Resume Upload & Parsing Engine7
+Module 3: Skill Extraction & Normalization7
+Module 4: Job Matching Engine8
+Module 5: Job Recommendation System8
+Module 6: AI-Based Gig Creation & Price Prediction8
+Module 7: Career Guidance System8
+Module 8: Analytics & Profile Management8
+System Limitations/Constraints9
+Software Process Methodology9
+Tools and Technologies9
+Project Stakeholders and Roles10
+Team Members Individual Tasks/Work Division11
+Data Gathering Approach11
+Concepts12
+Gantt chart13
+Mockups15
+Conclusion16
+References17
+Plagiarism Report18
+Project Category: 
+A-Desktop Application/Information System B-Web Application/Web Application based Information System                                                 C- Problem Solving and Artificial Intelligence   D-Simulation and Modeling   E- Smartphone Application  F- Smartphone Game     G- Networks  H- Image ProcessingOther (specify category) ______________________A-Desktop Application/Information System B-Web Application/Web Application based Information System                                                 C- Problem Solving and Artificial Intelligence   D-Simulation and Modeling   E- Smartphone Application  F- Smartphone Game     G- Networks  H- Image ProcessingOther (specify category) ______________________
+A-Desktop Application/Information System B-Web Application/Web Application based Information System                                                 C- Problem Solving and Artificial Intelligence   D-Simulation and Modeling   E- Smartphone Application  F- Smartphone Game     G- Networks  H- Image ProcessingOther (specify category) ______________________
+A-Desktop Application/Information System B-Web Application/Web Application based Information System                                                 C- Problem Solving and Artificial Intelligence   D-Simulation and Modeling   E- Smartphone Application  F- Smartphone Game     G- Networks  H- Image ProcessingOther (specify category) ______________________
+Abstract
+Gig Craft AI is an AI-powered career recommendation and freelance gig generation platform designed to assist students, freelancers, and job seekers in identifying suitable career opportunities according to their skills, qualifications, and experience. The system utilizes Natural Language Processing (NLP), Machine Learning, Large Language Models (LLMs), and Web Scraping techniques to automate resume analysis, intelligent job matching, freelance gig generation, and personalized career guidance.
+Users upload resumes in PDF or DOCX format, after which the system extracts important information such as technical skills, certifications, education, projects, and experience using NLP techniques. The extracted skills are normalized and transformed into vectors using Sentence Transformers. The recommendation engine then applies Cosine Similarity and K-Nearest Neighbors (KNN) algorithms to compare user skills with LinkedIn job requirements and calculate compatibility percentages.
+The system also provides AI-generated freelance gigs including titles, descriptions, tags, and intelligent pricing suggestions according to the user’s skillset and experience level using a locally hosted LLM through Ollama such as LLaMA or Phi-3 Mini. Scraped LinkedIn jobs are stored in Google Sheets for better accessibility and external integration.
+For career guidance, the system uses a Retrieval-Augmented Generation (RAG) approach where resume skills, target job requirements, and missing skills are retrieved and provided as contextual information to the LLM. The LLM then generates personalized career guidance, learning recommendations, roadmap suggestions, and improvement advice.
+Gig Craft AI aims to reduce the gap between job seekers and career opportunities by delivering intelligent recommendations, AI-generated freelance assistance, and personalized career guidance through a scalable MERN-stack and Python-based architecture.
+Introduction
+The freelancing and online recruitment industry has experienced significant growth over the last decade. However, most existing platforms still depend heavily on manual searching, keyword-based filtering, and user-generated gig creation processes. Job seekers often struggle to identify opportunities that truly match their skills and career goals, while freelancers spend considerable time manually creating gigs and deciding appropriate pricing.
+Existing platforms such as LinkedIn, Fiverr, and Upwork provide opportunities but lack intelligent AI-powered systems capable of understanding resume content, extracting skills automatically, generating personalized recommendations, and providing intelligent career guidance. Most recommendation systems rely only on keyword matching instead of semantic analysis and intelligent similarity computation.
+Gig Craft AI addresses these limitations by integrating Artificial Intelligence, Natural Language Processing, Machine Learning, Large Language Models, and Web Scraping into a unified web-based platform. The system automatically extracts resume information, scrapes relevant jobs from LinkedIn, computes compatibility scores, generates freelance gig content, predicts pricing, and provides AI-powered career guidance through a Retrieval-Augmented Generation approach.
+The project fulfills the academic objectives of a Final Year Project while also providing a scalable solution with strong potential for future commercialization in the freelancing and recruitment industry.
+Problem Statement
+Modern recruitment and freelancing systems face several limitations for both job seekers and freelancers. Users often spend significant time manually searching for jobs and creating freelance gigs without receiving intelligent guidance regarding career suitability, missing skills, or pricing strategies.
+Existing systems mainly rely on keyword-based searching, which frequently ignores semantic relationships between skills and job requirements. As a result, qualified candidates may fail to receive suitable recommendations despite possessing relevant knowledge and experience.
+Similarly, freelance platforms require users to manually create gig titles, descriptions, tags, and pricing structures. Beginners especially struggle to determine competitive pricing and properly represent their skills.
+Another major issue is the absence of intelligent career guidance systems capable of identifying missing skills and suggesting personalized learning paths for improvement.
+Therefore, there is a need for an intelligent AI-powered platform capable of automatically extracting resume skills, matching candidates with relevant jobs, generating freelance gigs, predicting suitable pricing ranges, and providing personalized career guidance.
+Problem Solution for Proposed System
+Gig Craft AI solves these problems through an intelligent recommendation and gig generation system powered by NLP, Machine Learning, and Large Language Models.
+The proposed system allows users to upload resumes, which are processed using NLP techniques to extract structured information including technical skills, certifications, education, projects, and experience. The extracted skills are normalized and converted into vectors using Sentence Transformers.
+The system scrapes relevant LinkedIn jobs according to extracted skills and stores the job dataset in Google Sheets for structured management. Using Cosine Similarity and K-Nearest Neighbors algorithms, the platform computes compatibility percentages between user profiles and job requirements.
+The platform additionally generates freelance gigs automatically by analyzing extracted resume skills through a locally hosted Large Language Model using Ollama. The system intelligently generates professional gig titles, descriptions, tags, categories, and suggested pricing ranges according to user expertise and experience level.
+Gig pricing recommendations are generated using regression techniques and rule-based analysis according to skill demand and experience levels.
+The system further provides career guidance through a Retrieval-Augmented Generation approach. User resume skills, selected job requirements, and missing skills are retrieved from the database and provided as contextual information to the LLM. The model then generates personalized learning recommendations, roadmap suggestions, certifications, and improvement guidance according to the user’s career goals.
+Related System Analysis/Literature Review
+The following section presents an analysis of four existing systems that are related to the domain of GigCraft AI. Each system is evaluated with respect to its core functionality and the limitations that the proposed project addresses.
+Platform
+Weakness
+Proposed System Solution
+LinkedIn
+Manual searching and limited personalization
+AI-based job matching with compatibility scoring
+Fiverr
+Manual gig creation and pricing
+AI-generated freelance gig generation
+Upwork
+No intelligent career guidance
+Personalized RAG-based career guidance
+Indeed
+Keyword-based recommendations
+Sentence Transformer-based semantic recommendation
+Advantages / Benefits of Proposed System
+AI-powered resume parsing using NLP 
+Intelligent LinkedIn job scraping 
+Hybrid recommendation engine using Sentence Transformers, Cosine Similarity, and KNN 
+Compatibility percentage calculation 
+Automated freelance gig generation using LLMs 
+Intelligent gig pricing suggestions 
+Personalized career guidance using RAG + LLM 
+Skill-gap analysis and roadmap recommendations 
+Reduced manual effort for users 
+Scalable MERN + Python architecture
+Scope
+The proposed system is a responsive AI-powered web application targeting students, freelancers, and job seekers primarily within Computer Science and IT-related domains.
+The system includes resume upload and parsing, skill extraction and normalization, LinkedIn job scraping, semantic job recommendation, AI-based gig generation, gig price prediction, RAG-based career guidance, analytics, and profile management.
+The project focuses on providing intelligent recommendations and freelance assistance while maintaining feasibility within the Final Year Project timeline.
+Modules
+Module 1: User Authentication
+This module manages secure user registration and login functionalities for students, freelancers, and job seekers. The system implements JWT-based authentication, password encryption, and session management to ensure secure access control and personalized user experiences.
+Module 2: Resume Upload & Parsing Engine
+This module allows users to upload resumes in PDF and DOCX formats. The uploaded resumes are processed using Python-based parsing techniques to extract textual information including education, experience, certifications, projects, and technical skills. The extracted information is stored in MongoDB for further processing by NLP and recommendation modules.
+Module 3: Skill Extraction & Normalization
+This module performs Natural Language Processing on extracted resume text to identify technical skills and normalize them into structured skill sets. Duplicate and irrelevant skills are removed to improve recommendation accuracy. The module converts unstructured resume data into structured profiles usable by the recommendation system.
+Module 4: Job Matching Engine
+This module compares user skills with LinkedIn job requirements using vector-based similarity and Machine Learning techniques. The system scrapes jobs from LinkedIn according to extracted skills and stores them in Google Sheets. Sentence Transformers convert both resume skills and job descriptions into vectors. Cosine Similarity and K-Nearest Neighbors algorithms are then applied to compute compatibility percentages between users and jobs.
+Module 5: Job Recommendation System
+This module recommends the most relevant jobs to users according to compatibility percentages generated by the matching engine. The system ranks jobs from highest to lowest compatibility and displays the best-matched opportunities to users. Recommended jobs include job titles, company names, required skills, and compatibility percentages.
+Module 6: AI-Based Gig Creation & Price Prediction
+This module automatically generates freelance gigs according to extracted resume skills using a locally hosted Large Language Model through Ollama. The system generates professional Fiverr/Upwork-style gig titles, descriptions, tags, and service categories according to user expertise and experience level.
+Gig pricing recommendations are generated using Machine Learning regression techniques and rule-based analysis according to skill demand and experience levels.
+Module 7: Career Guidance System
+This module provides intelligent personalized career guidance using a Retrieval-Augmented Generation architecture. When a candidate requests guidance for a target role, the system retrieves structured resume skills, selected job requirements, and missing skills from the database and Google Sheets dataset. This retrieved contextual information is passed to a locally hosted LLM through Ollama such as LLaMA or Phi-3 Mini.
+The LLM analyzes the retrieved context and generates personalized career guidance including missing skills, roadmap recommendations, certifications, learning suggestions, project ideas, and improvement advice according to the selected career role.
+Module 8: Analytics & Profile Management
+This module provides dashboards and profile management functionalities for users. Users can manage profiles, update resumes, monitor recommendation history, and visualize compatibility analytics through interactive dashboards.
+System Limitations/Constraints
+Resume formatting variations may reduce extraction accuracy 
+LinkedIn anti-scraping policies may limit data collection 
+Recommendation quality depends on extracted skill accuracy 
+Continuous dataset updates are required 
+LLM output quality depends on prompt structure and retrieved context 
+Gig pricing may not always reflect real market conditions
+Software Process Methodology
+The proposed system follows Object-Oriented Software Development Methodology. This methodology supports modular development, scalability, reusability, and independent module implementation. It is suitable for AI-integrated web applications where frontend, backend, database, and AI modules operate collaboratively.
+Tools and Technologies
+Category
+Tools / Technologies
+Version
+Rationale
+IDE & Development
+Visual Studio Code
+Latest
+Primary IDE for frontend, backend, and AI development
+Database & Data Management
+MongoDB Atlas
+Latest
+Storage of user profiles, resumes, and analytics
+Google Sheets API
+Latest
+Storage and management of scraped LinkedIn job data
+Frontend Development
+React.js
+Latest
+Interactive user interface development
+Tailwind CSS
+Latest
+Modern responsive UI styling
+Backend Development
+Node.js
+Latest
+Backend runtime environment
+Express.js
+Latest
+Backend API framework
+Authentication & Security
+JWT
+Latest
+Secure authentication
+bcrypt.js
+Latest
+Password hashing
+AI & Machine Learning
+Python
+3.x
+AI and NLP processing
+Scikit-learn
+Latest
+KNN, regression, and similarity computation
+spaCy
+Latest
+Skill extraction and NLP
+NLTK
+Latest
+Text preprocessing
+Recommendation System
+Sentence Transformers
+Latest
+Resume and job vector generation
+Cosine Similarity
+Latest
+Similarity calculation
+K-Nearest Neighbors
+Latest
+Recommendation ranking
+LLM Integration
+Ollama
+Latest
+Local LLM deployment
+LLaMA / Phi-3 Mini
+Latest
+Gig generation and career guidance
+Web Scraping
+BeautifulSoup
+Latest
+Job extraction
+Selenium
+Latest
+Automated LinkedIn scraping
+Resume Parsing
+pdfplumber
+Latest
+PDF text extraction
+PyPDF2
+Latest
+PDF parsing
+python-docx
+Latest
+DOCX parsing
+Visualization
+Matplotlib
+Latest
+Dashboard analytics
+Version Control
+Git
+Latest
+Version control
+GitHub
+Latest
+Repository hosting
+Project Stakeholders and Roles
+The following table identifies the principal stakeholders involved in the GigCraft AI project, along with their respective roles and responsibilities.
+Table 3: Project Stakeholders for Proposed Project
+Project Sponsor
+COMSATS University Islamabad, Abbottabad campus. 
+Stakeholder
+Project Supervisor: Dr. Fiaz Gul Khan
+Developers: Esa khan, Suliman khan, Maaz khan
+Final Year Project Committee
+Head of Institute
+Job Seekers
+Recruiters
+Project Administrator
+Team Members Individual Tasks/Work Division
+The following table presents the individual responsibilities and module assignments for each team member contributing to the development of GigCraft AI.
+Table 4: Team Member Work Division for Proposed Project
+Student Name
+  Registration Number
+   Responsibility/ Modules
+  Esa Khan 
+   SP23-BCS-011
+    Module 3 + Module 4 + Module 5
+  Suliman khan 
+  SP23-BCS-149
+    Module 2 + Module 6 + Module 7
+  Maaz khan 
+  SP23-BCS-134
+    Module 1 + Module 8
+Data Gathering Approach
+The proposed system requires datasets related to resumes, freelance gigs, skills, and job descriptions. Data will be collected from LinkedIn job postings through web scraping, open-source job datasets, resume datasets for testing purposes, and user-uploaded resumes.
+Scraped LinkedIn jobs will be stored in Google Sheets, while resume data, extracted skills, user profiles, and analytics will be stored in MongoDB.
+The system mainly focuses on Computer Science and IT-related domains to improve recommendation accuracy and maintain feasibility within the Final Year Project timeline.
+Concepts
+Concept 1: Natural Language Processing (NLP)
+NLP techniques are used for resume parsing, skill extraction, preprocessing, and normalization.
+Concept 2: Sentence Transformers
+These techniques convert resume skills and job descriptions into numerical vectors for semantic similarity comparison.
+Concept 3: Cosine Similarity
+Cosine Similarity measures similarity between user resumes and LinkedIn job descriptions.
+Concept 4: K-Nearest Neighbors (KNN)
+KNN improves recommendation accuracy by identifying jobs most similar to user profiles.
+Concept 5: Web Scraping
+Web scraping techniques automatically collect LinkedIn job postings.
+Concept 6: Large Language Models (LLMs)
+Locally hosted LLMs are used for freelance gig generation and personalized career guidance.
+Concept 7: Retrieval-Augmented Generation (RAG)
+RAG retrieves resume skills, job requirements, and missing skills as contextual information before sending them to the LLM for intelligent career guidance generation.
+Concept 8: Machine Learning Regression
+Regression models are used for gig price prediction according to experience level and skill demand.
+Concept 9: MERN Stack Development
+React.js, Node.js, Express.js, and MongoDB are used to build the complete web application.
+Gantt chart
+Create the Grant Chart and provide estimated start and end dates of all proposed modules/tasks for each team member. Also identify the dependencies (which tasks cannot be started/completed, until the dependent task is completed). 
+Mockups
+Figure:1
+Figure: 2
+Figure: 3
+Conclusion
+Gig Craft AI is an intelligent AI-powered recommendation and freelance assistance platform designed to simplify recruitment and freelancing processes using Artificial Intelligence, NLP, Machine Learning, Large Language Models, and Retrieval-Augmented Generation techniques.
+The system combines resume parsing, LinkedIn job scraping, semantic recommendation algorithms, automated gig generation, pricing prediction, and personalized career guidance into a unified web platform. By integrating Sentence Transformers, Cosine Similarity, KNN, regression models, locally hosted LLMs, and RAG-based career guidance, the project delivers intelligent recommendations and freelance assistance while reducing manual effort for users.
+The proposed system is technically, operationally, and financially feasible and has strong potential for future scalability as a professional AI-driven career recommendation and freelance support platform.
+.
+References
+Salton, G., & Buckley, C. (1988). Term-weighting approaches in automatic text retrieval. Information Processing and Management, 24(5), 513–523. Accessed May 12, 2026.
+Jurafsky, D., & Martin, J. H. (2025). Speech and language processing (3rd ed. draft). Stanford University. Accessed May 12, 2026.
+Manning, C. D., Raghavan, P., & Schütze, H. (2008). Introduction to information retrieval. Cambridge University Press. Accessed May 12, 2026.
+spaCy. (2026). Industrial-strength natural language processing in Python. Accessed May 12, 2026.
+Scikit-learn. (2026). Scikit-learn: Machine learning in Python. Accessed May 12, 2026.
+Google Sheets API Documentation. (2026). Google Sheets API documentation. Accessed May 12, 2026.
+Richardson, L. (2026). Beautiful Soup documentation (Version 4.x). Retrieved from Beautiful Soup Documentation Accessed May 12, 2026.
+Selenium Documentation. (2026). Selenium WebDriver documentation. Accessed May 12, 2026.
+Ollama. (2026). Running large language models locally. Accessed May 12, 2026.
+Plagiarism Report
+Attach the Plagiarism report of your project scope document from library staff of turnitin tool (http://turnitin.com
