@@ -8,9 +8,8 @@ from pydantic import BaseModel
 import pandas as pd
 import numpy as np
 from sentence_transformers import SentenceTransformer
-from sklearn.neighbors import NearestNeighbors
+from sklearn.metrics.pairwise import cosine_similarity
 from dotenv import load_dotenv
-from pymongo import MongoClient  # Clean MongoDB client connection driver
 
 load_dotenv()
 
@@ -65,7 +64,7 @@ else:
         else:
             print(f"Warning: ignored invalid GOOGLE_SHEET_RANGE '{sheet_range}'. Falling back to the first sheet.")
 
-print(f"🔗 Target Data Link Formatted: {sheet_url}")
+print(f"Target Data Link Formatted: {sheet_url}")
 
 
 GLOBAL_CACHE = {
@@ -81,12 +80,14 @@ GLOBAL_CACHE = {
 }
 CACHE_LOCK = threading.Lock()
 CACHE_TTL_SECONDS = 300 
+MIN_RECOMMENDATION_SCORE = 40
 
 class ResumePayload(BaseModel):
     skills: List[Any] = []
     education: List[str] = []
     experience: List[str] = []
     projects: List[str] = []
+    research: List[str] = []
     certifications: List[str] = []
     summary: str = ""
 
@@ -141,8 +142,6 @@ def refresh_jobs_cache_if_needed(force: bool = False):
                 
                 combined_job_text = (
                     f"Title: {df[title_col].iloc[idx]} | "
-                    f"Company: {df[company_col].iloc[idx]} | "
-                    f"Location: {df[location_col].iloc[idx]} | "
                     f"Type: {work_type} | "
                     f"Experience Level: {exp_level} | "
                     f"Description: {df[desc_col].iloc[idx]}"
@@ -183,40 +182,45 @@ def get_job_recommendations(user_data: Dict[str, Any], top_k: int = 5) -> List[d
             print("Matcher warning: Job DataFrame is empty or not loaded.")
             return []
 
-        # --- EXTRACT FROM MONGO SCHEMA SAFELY ---
         summary_text = str(user_data.get("summary", "")).strip()
-        
-        # Parse skills (handles both flat list of strings or list of dicts)
         skills_input = user_data.get("skills", [])
         if isinstance(skills_input, list):
-            skills_text = ", ".join([str(s.get("name", s)) if isinstance(s, dict) else str(s) for s in skills_input]).strip()
+            skills = [
+                str(skill.get("name", "") if isinstance(skill, dict) else skill).strip()
+                for skill in skills_input
+            ]
         else:
-            skills_text = str(skills_input).strip()
-        
-        # Parse education & experience lists safely
+            skills = [skill.strip() for skill in str(skills_input).split(",") if skill.strip()]
+        skills = [skill for skill in skills if skill and skill.lower() not in {"extracted profile", "see cv details"}]
+        skills_text = ", ".join(skills)
+
         edu_list = user_data.get("education", [])
         edu_text = " ".join([str(e) for e in edu_list]).strip() if isinstance(edu_list, list) else str(edu_list).strip()
-        
         exp_list = user_data.get("experience", [])
         exp_text = " ".join([str(e) for e in exp_list]).strip() if isinstance(exp_list, list) else str(exp_list).strip()
-        
-        # Parse certifications list safely
+        project_list = user_data.get("projects", [])
+        project_text = " ".join([str(project) for project in project_list]).strip() if isinstance(project_list, list) else str(project_list).strip()
+        research_list = user_data.get("research", [])
+        research_text = " ".join([str(item) for item in research_list]).strip() if isinstance(research_list, list) else str(research_list).strip()
         cert_list = user_data.get("certifications", user_data.get("certificates", []))
         cert_text = " ".join([str(c) for c in cert_list]).strip() if isinstance(cert_list, list) else str(cert_list).strip()
 
-        # Build a robust user profile string combining all MongoDB profile vectors
-        user_profile_text = f"Summary: {summary_text} | Skills: {skills_text} | Experience: {exp_text} | Education: {edu_text} | Certifications: {cert_text}"
-        
+        if not any((skills_text, summary_text, exp_text, project_text, research_text, edu_text, cert_text)):
+            return []
+
+        user_profile_text = (
+            f"Skills: {skills_text} | Summary: {summary_text} | Experience: {exp_text} | "
+            f"Projects: {project_text} | Research: {research_text} | "
+            f"Education: {edu_text} | Certifications: {cert_text}"
+        )
+
         print(f"Encoding CV Vector string snippet: {user_profile_text[:120]}...")
         user_vector = model.encode([user_profile_text])
 
-        k_val = min(top_k, len(df))
-        if k_val == 0:
+        if top_k <= 0 or len(df) == 0:
             return []
 
-        knn_model = NearestNeighbors(n_neighbors=k_val, metric="cosine")
-        knn_model.fit(X_train)
-        distances, indices = knn_model.kneighbors(user_vector)
+        semantic_scores = cosine_similarity(user_vector, X_train)[0]
 
         matched_list = []
         title_col = GLOBAL_CACHE["title_col"]
@@ -225,60 +229,97 @@ def get_job_recommendations(user_data: Dict[str, Any], top_k: int = 5) -> List[d
         location_col = GLOBAL_CACHE["location_col"]
         link_col = GLOBAL_CACHE["link_col"]
 
-        for rank, idx in enumerate(indices[0]):
+        for idx, semantic_score in enumerate(semantic_scores):
             row = df.iloc[idx]
-            cosine_distance = float(distances[0][rank])
-            cosine_similarity_score = 1.0 - cosine_distance
-            
-            # Convert to a meaningful percentage display
-            match_percentage = int(max(0.0, min(1.0, cosine_similarity_score)) * 100)
-
-            preview_skills = [s.strip() for s in str(row[desc_col]).split(",") if s.strip()][:4]
-            if len(preview_skills) == 1 and " " in preview_skills[0]:
-                preview_skills = preview_skills[0].split()[:4]
+            work_type = str(row.get("workType", "")) if pd.notna(row.get("workType", "")) else ""
+            exp_level = str(row.get("experienceLevel", "")) if pd.notna(row.get("experienceLevel", "")) else ""
+            job_text = " ".join([
+                str(row[title_col]),
+                str(row[desc_col]),
+                work_type,
+                exp_level,
+            ])
+            match_percentage, matched_skills = _score_job_match(
+                float(semantic_score),
+                skills,
+                job_text,
+            )
 
             matched_list.append({
                 "job_title": str(row[title_col]),
                 "company": str(row[company_col]) if company_col and pd.notna(row[company_col]) else "Tech Company",
                 "location": str(row[location_col]) if location_col and pd.notna(row[location_col]) else "Remote",
                 "match_percentage": match_percentage,
-                "matched_skills": preview_skills,
+                "matched_skills": matched_skills,
                 "job_description": str(row[desc_col]),
                 "job_link": str(row[link_col]) if link_col and pd.notna(row[link_col]) else "https://www.linkedin.com"
             })
 
-        return sorted(matched_list, key=lambda x: x["match_percentage"], reverse=True)
+        ranked_jobs = sorted(
+            matched_list,
+            key=lambda job: job["match_percentage"],
+            reverse=True,
+        )
+        return [
+            job for job in ranked_jobs
+            if job["match_percentage"] >= MIN_RECOMMENDATION_SCORE
+        ][:top_k]
     except Exception as e:
         print("Matching Engine Execution Error:", str(e))
         raise e
 
+
+def _normalize_match_text(text: str) -> str:
+    normalized = str(text or "").lower()
+    substitutions = (
+        (r"(?<![a-z0-9])c\+\+(?![a-z0-9])", "cplusplus"),
+        (r"\bc\s+plus\s+plus\b", "cplusplus"),
+        (r"(?<![a-z0-9])c#(?![a-z0-9])", "csharp"),
+        (r"\bc\s+sharp\b", "csharp"),
+        (r"(?<![a-z0-9])\.net(?![a-z0-9])", "dotnet"),
+        (r"\bnode\s*\.?\s*js\b", "nodejs"),
+        (r"\breact\s*\.?\s*js\b", "react"),
+        (r"\bjavascript\b|\bjs\b", "javascript"),
+        (r"\btypescript\b|\bts\b", "typescript"),
+        (r"\bml\b", "machine learning"),
+        (r"\bsklearn\b", "scikit learn"),
+        (r"\bpostgres\b", "postgresql"),
+    )
+    for pattern, replacement in substitutions:
+        normalized = re.sub(pattern, replacement, normalized)
+    return re.sub(r"[^a-z0-9]+", " ", normalized).strip()
+
+
+def _score_job_match(
+    semantic_similarity: float,
+    resume_skills: List[str],
+    job_text: str,
+) -> tuple[int, List[str]]:
+    calibrated_semantic = max(
+        0.0,
+        min(100.0, (semantic_similarity - 0.25) / 0.50 * 100),
+    )
+
+    normalized_job = f" {_normalize_match_text(job_text)} "
+    matched_skills = []
+    for skill in resume_skills:
+        normalized_skill = _normalize_match_text(skill)
+        if normalized_skill and f" {normalized_skill} " in normalized_job and skill not in matched_skills:
+            matched_skills.append(skill)
+
+    if not resume_skills:
+        return round(calibrated_semantic * 0.35), matched_skills
+
+    if not matched_skills:
+        return round(min(30.0, calibrated_semantic * 0.35)), matched_skills
+
+    skill_coverage = min(100.0, len(matched_skills) / min(len(resume_skills), 4) * 100)
+    combined_score = (calibrated_semantic * skill_coverage) ** 0.5
+    return round(combined_score), matched_skills
+
 @router.post("/match_jobs_engine")
 def match_jobs_engine(payload: Dict[str, Any] = None):
-    # Fallback to empty dict if nothing sent via payload wrapper parameters
     user_profile = payload or {}
-
-    # 1. Active MongoDB query sequence logic if frontend data vector is blank
-    if not user_profile or not user_profile.get("skills"):
-        print("Frontend layout parameter block payload empty. Extracting straight from MongoDB pipeline...")
-        try:
-            mongo_uri = os.getenv("MONGO_URI", "mongodb://localhost:27017")
-            client = MongoClient(mongo_uri)
-            
-            # Double-check that these match your database & collection configuration names exactly!
-            db = client["cv_parser_db"] 
-            collection = db["resumes"]
-            
-            # Safely extract the single most recently compiled CV entry
-            latest_cv = collection.find_one(sort=[("_id", -1)])
-            if latest_cv:
-                user_profile = latest_cv
-                print("Successfully pulled the active CV profile text variables straight from MongoDB!")
-            else:
-                print("MongoDB connection successfully set, but target parsing collection returns empty.")
-        except Exception as mongo_err:
-            print(f"Unhandled connection exception during MongoDB query setup: {str(mongo_err)}")
-
-    # 2. Compute recommendations using our explicit composite text blocks
     recommendations = get_job_recommendations(user_profile, top_k=5)
     print(f"Sending back {len(recommendations)} matches directly to the web client engine map.")
     

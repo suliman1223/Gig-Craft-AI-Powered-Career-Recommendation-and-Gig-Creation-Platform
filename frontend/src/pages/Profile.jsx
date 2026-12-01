@@ -61,6 +61,24 @@ const extractCgpa = (resume, education) => {
     : "";
 };
 
+const sectionMatchStrength = (sectionItems, jobText) => {
+  if (!sectionItems.length) return 0;
+  if (!jobText) return Math.round(Math.min(sectionItems.length / 2, 1) * 100);
+  const ignoredTerms = new Set([
+    "about", "after", "also", "and", "are", "based", "build", "built", "can", "for", "from",
+    "have", "into", "its", "more", "our", "over", "that", "the", "their", "this", "using",
+    "with", "work", "working", "your",
+  ]);
+  const toTerms = (text) => new Set(
+    text.toLowerCase().match(/[a-z0-9+#.]+/g)?.filter((term) => term.length > 2 && !ignoredTerms.has(term)) || []
+  );
+  const sectionTerms = toTerms(sectionItems.join(" "));
+  const targetTerms = toTerms(jobText);
+  if (!sectionTerms.size || !targetTerms.size) return 0;
+  const overlap = [...sectionTerms].filter((term) => targetTerms.has(term)).length;
+  return Math.round((overlap / sectionTerms.size) * 100);
+};
+
 const getProfileSnapshot = (serverData = null) => {
   try {
     const cachedResume = JSON.parse(localStorage.getItem("gigcraft_extracted_resume") || "null");
@@ -68,19 +86,53 @@ const getProfileSnapshot = (serverData = null) => {
     const resume = serverData?.resume || cachedResume || {};
     const authUser = JSON.parse(localStorage.getItem("authUser") || "null") || {};
     const user = serverData?.user || authUser;
-    const guidance = JSON.parse(localStorage.getItem("gigcraft_guidance") || "null");
 
     const skills = normalizeList(resume?.skills || []);
     const education = normalizeList(resume?.education || []);
     const experience = normalizeList(resume?.experience || []);
     const projects = normalizeList(resume?.projects || []);
+    const research = normalizeList(resume?.research || []);
     const summary = resume?.summary || "Your profile summary will appear here after you upload a CV.";
     const headline = extractCvTitle({ ...cachedResume, ...resume, cv_title: resume?.cv_title || cachedResume?.cv_title }, experience);
     const location = resume?.location || resume?.city || resume?.country || "";
-    const email = user?.email || resume?.email || resume?.contact?.email || "Email not found";
-    const github = resume?.github || resume?.links?.github || "";
-    const linkedin = resume?.linkedin || resume?.links?.linkedin || "";
-    const profileScore = Number(guidance?.fit_score ?? resume?.profile_score ?? 0);
+    const cvEmail = valueToText(resume?.email || resume?.contact?.email);
+    const email = cvEmail && !/^(?:your\.email@example\.com|email not found|not found in cv)$/i.test(cvEmail)
+      ? cvEmail
+      : "Not found in CV";
+    const github = resume?.github && !/your-profile/i.test(resume.github)
+      ? resume.github
+      : (resume?.links?.github || "");
+    const linkedin = resume?.linkedin && !/your-profile/i.test(resume.linkedin)
+      ? resume.linkedin
+      : (resume?.links?.linkedin || "");
+    const phone = resume?.phone || resume?.contact?.phone || "";
+    const certifications = normalizeList(resume?.certifications || []);
+    const languages = normalizeList(resume?.languages || []);
+    const storedJobs = JSON.parse(localStorage.getItem("gigcraft_recommended_jobs") || "[]");
+    const resumeForStoredJobs = cachedResume || {};
+    const storedJobsMatchResume = !serverData?.resume || (
+      JSON.stringify(normalizeList(resumeForStoredJobs.skills)) === JSON.stringify(skills) &&
+      String(resumeForStoredJobs.summary || "") === String(resume.summary || "")
+    );
+    const recommendedJobs = Array.isArray(serverData?.recommended_jobs) && serverData.recommended_jobs.length
+      ? serverData.recommended_jobs
+      : (storedJobsMatchResume && Array.isArray(storedJobs) ? storedJobs : []);
+    const bestJob = recommendedJobs[0] || null;
+    const jobText = bestJob
+      ? `${bestJob.job_title || bestJob.title || ""} ${bestJob.job_description || bestJob.description || ""}`
+      : "";
+    const matchedSkills = normalizeList(bestJob?.matched_skills || []);
+    const skillsStrength = skills.length
+      ? Math.round((matchedSkills.length / Math.min(skills.length, 4)) * 100)
+      : 0;
+    const strengths = {
+      skills: bestJob
+        ? Math.min(100, skillsStrength)
+        : Math.round(Math.min(skills.length / 5, 1) * 100),
+      experience: sectionMatchStrength(experience, jobText),
+      education: sectionMatchStrength(education, jobText),
+      certifications: sectionMatchStrength(certifications, jobText),
+    };
     const initials = (resume?.name && resume.name !== "Your Name" ? resume.name : user?.name || "Profile")
       .split(" ").slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "P";
 
@@ -90,6 +142,7 @@ const getProfileSnapshot = (serverData = null) => {
       headline,
       location,
       email,
+      phone,
       github,
       linkedin,
       summary,
@@ -98,7 +151,13 @@ const getProfileSnapshot = (serverData = null) => {
       education,
       experience,
       projects,
-      profileScore: Math.max(0, Math.min(100, profileScore)),
+      research,
+      certifications,
+      languages,
+      strengths,
+      bestJobTitle: bestJob?.job_title || bestJob?.title || "",
+      bestJobMatch: Math.max(0, Math.min(100, Math.round(Number(bestJob?.match_percentage ?? bestJob?.score ?? 0)))),
+      hasBestJobMatch: Boolean(bestJob),
       initials,
     };
   } catch {
@@ -106,17 +165,24 @@ const getProfileSnapshot = (serverData = null) => {
       fullName: "Your Name",
       headline: "Career-focused professional",
       location: "Pakistan",
-      email: "your.email@example.com",
-      github: "https://github.com/your-profile",
-      linkedin: "https://linkedin.com/in/your-profile",
+      email: "Not found in CV",
+      github: "",
+      linkedin: "",
       summary: "Your profile summary will appear here after you upload a CV.",
       profileImage: "",
+      phone: "",
       cgpa: "",
       skills: [],
       education: [],
       experience: [],
       projects: [],
-      profileScore: 35,
+      research: [],
+      certifications: [],
+      languages: [],
+      strengths: { skills: 0, experience: 0, education: 0, certifications: 0 },
+      bestJobTitle: "",
+      bestJobMatch: 0,
+      hasBestJobMatch: false,
       initials: "P",
     };
   }
@@ -136,7 +202,27 @@ function Profile() {
     let active = true;
     axios.get(`${API_URL}/resume/profile`, { withCredentials: true })
       .then(({ data }) => {
-        if (active) setProfileData(getProfileSnapshot(data));
+        if (!active) return;
+        if (Array.isArray(data.recommended_jobs) && data.recommended_jobs.length) {
+          setProfileData(getProfileSnapshot(data));
+          return;
+        }
+
+        setProfileData(getProfileSnapshot(data));
+        if (!data.resume) return;
+
+        axios.post(`${API_URL}/jobs/recommend`, {}, { withCredentials: true })
+          .then(({ data: recommendationData }) => {
+            if (active) {
+              setProfileData(getProfileSnapshot({
+                ...data,
+                recommended_jobs: recommendationData.recommended_jobs || [],
+              }));
+            }
+          })
+          .catch((error) => {
+            console.error("Failed to load profile job matches:", error);
+          });
       })
       .catch((error) => {
         console.error("Failed to load profile from server:", error);
@@ -167,7 +253,13 @@ function Profile() {
     uploadProfilePhoto(event.dataTransfer.files?.[0]);
   };
 
-  const profileStrength = Math.max(10, Math.min(100, profileData.profileScore));
+  const topJobMatch = Math.max(0, Math.min(100, profileData.bestJobMatch));
+  const strengthBars = [
+    { key: "skills", label: "Skills", value: profileData.strengths.skills },
+    { key: "experience", label: "Experience", value: profileData.strengths.experience },
+    { key: "education", label: "Education", value: profileData.strengths.education },
+    { key: "certifications", label: "Certifications", value: profileData.strengths.certifications },
+  ];
 
   return <section className="dashboard-page"><WorkspaceSidebar active="/profile" navigate={navigate} onLogout={logout} /><main className="dashboard-main workspace-main">
     <button className="back-link" onClick={() => navigate("/dashboard")}><FaArrowLeft /> Back to dashboard</button>
@@ -202,9 +294,23 @@ function Profile() {
         <p>{profileData.headline}</p>
         <span><FaMapMarkerAlt /> {profileData.location || "Location not found in CV"}</span>
         <div className="profile-completion">
-          <div><strong>Profile strength</strong><b>{Math.round(profileStrength)}%</b></div>
-          <div className="progress-line"><div style={{ width: `${profileStrength}%` }} /></div>
-          <small>Updated from your latest uploaded CV.</small>
+          <div><strong>Top job match</strong><b>{profileData.hasBestJobMatch ? `${topJobMatch}%` : "—"}</b></div>
+          <div className="progress-line" role="progressbar" aria-label="Top job match" aria-valuenow={profileData.hasBestJobMatch ? topJobMatch : 0} aria-valuemin="0" aria-valuemax="100">
+            <div style={{ width: `${profileData.hasBestJobMatch ? topJobMatch : 0}%` }} />
+          </div>
+          <small>{profileData.bestJobTitle || "Upload your CV and find matches to see your best role."}</small>
+          <div className="profile-match-strengths">
+            <strong>{profileData.hasBestJobMatch ? "CV section strengths for this job" : "CV section coverage"}</strong>
+            {strengthBars.map(({ key, label, value }) => (
+              <div className="profile-strength-row" key={key}>
+                <div><span>{label}</span><b>{value}%</b></div>
+                <div className="profile-strength-track" role="progressbar" aria-label={`${label} ${profileData.hasBestJobMatch ? "job match strength" : "CV coverage"}`} aria-valuenow={value} aria-valuemin="0" aria-valuemax="100">
+                  <div style={{ width: `${value}%` }} />
+                </div>
+              </div>
+            ))}
+            {!profileData.hasBestJobMatch && <small>Find job matches to compare each section against the first ranked role.</small>}
+          </div>
         </div>
       </section>
 
@@ -217,9 +323,7 @@ function Profile() {
         <div className="profile-fields">
           <div><label>CV title</label><strong>{profileData.headline}</strong></div>
           <div><label>CGPA</label><strong>{profileData.cgpa || "Not found in CV"}</strong></div>
-          <div><label>Education</label><strong>{profileData.education[0] || "Not found in CV"}</strong></div>
-          <div><label>Experience</label><strong>{profileData.experience[0] || "Not found in CV"}</strong></div>
-          <div><label>Profile score</label><strong>{Math.round(profileStrength)}%</strong></div>
+          <div><label>Top job match</label><strong>{profileData.hasBestJobMatch ? `${topJobMatch}%` : "No match yet"}</strong></div>
         </div>
 
         <div className="profile-section">
@@ -239,9 +343,26 @@ function Profile() {
           <label>Contact details</label>
           <div className="profile-fields">
             <div><label><FaEnvelope /> Email</label><strong>{profileData.email}</strong></div>
+            <div><label>Phone</label><strong>{profileData.phone || "Not found in CV"}</strong></div>
             <div><label><FaGithub /> GitHub</label><strong>{profileData.github || "Not found in CV"}</strong></div>
             <div><label><FaLinkedin /> LinkedIn</label><strong>{profileData.linkedin || "Not found in CV"}</strong></div>
           </div>
+        </div>
+
+        <div className="profile-section">
+          <label>Education</label>
+          <ul style={{ margin: "8px 0 0 18px", color: "#475569", lineHeight: 1.8 }}>
+            {profileData.education.map((item) => <li key={item}>{item}</li>)}
+            {!profileData.education.length && <li>Not found in CV</li>}
+          </ul>
+        </div>
+
+        <div className="profile-section">
+          <label>Experience</label>
+          <ul style={{ margin: "8px 0 0 18px", color: "#475569", lineHeight: 1.8 }}>
+            {profileData.experience.map((item) => <li key={item}>{item}</li>)}
+            {!profileData.experience.length && <li>Not found in CV</li>}
+          </ul>
         </div>
 
         <div className="profile-section">
@@ -250,6 +371,30 @@ function Profile() {
             {profileData.projects.map((project) => <li key={project}>{project}</li>)}
             {!profileData.projects.length && <li>Not found in CV</li>}
           </ul>
+        </div>
+
+        <div className="profile-section">
+          <label>Research</label>
+          <ul style={{ margin: "8px 0 0 18px", color: "#475569", lineHeight: 1.8 }}>
+            {profileData.research.map((item) => <li key={item}>{item}</li>)}
+            {!profileData.research.length && <li>Not found in CV</li>}
+          </ul>
+        </div>
+
+        <div className="profile-section">
+          <label>Certifications</label>
+          <div className="skill-tags">
+            {profileData.certifications.map((item) => <span className="matched" key={item}>{item}</span>)}
+            {!profileData.certifications.length && <span>Not found in CV</span>}
+          </div>
+        </div>
+
+        <div className="profile-section">
+          <label>Languages</label>
+          <div className="skill-tags">
+            {profileData.languages.map((item) => <span className="matched" key={item}>{item}</span>)}
+            {!profileData.languages.length && <span>Not found in CV</span>}
+          </div>
         </div>
       </section>
     </div>

@@ -731,8 +731,26 @@
   gap: 18px;
 }
 
+.dashboard-upload-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .dashboard-card {
   padding: clamp(22px, 3vw, 32px);
+}
+
+.dashboard-upload-card {
+  width: 100%;
+}
+
+.dashboard-upload-card .drop-area {
+  padding: clamp(38px, 6vw, 72px) 28px;
+}
+
+.dashboard-upload-card .upload-icon {
+  width: 72px;
+  height: 72px;
+  font-size: 32px;
 }
 
 .large-card {

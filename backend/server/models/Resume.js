@@ -68,6 +68,11 @@ const ResumeSchema = new mongoose.Schema(
       default: "",
     },
 
+    phone: {
+      type: String,
+      default: "",
+    },
+
     summary: {
       type: String,
       default: "",
@@ -104,6 +109,11 @@ const ResumeSchema = new mongoose.Schema(
     },
 
     projects: {
+      type: Array,
+      default: [],
+    },
+
+    research: {
       type: Array,
       default: [],
     },

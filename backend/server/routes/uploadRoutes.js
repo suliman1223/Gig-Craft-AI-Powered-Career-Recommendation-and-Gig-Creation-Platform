@@ -21,6 +21,18 @@ const callFastAPI = async (path, data, config = {}) => {
     });
 };
 
+const parseUploadedResume = async (file) => {
+    const formData = new FormData();
+    formData.append('file', fs.createReadStream(file.path), {
+        filename: file.originalname,
+        contentType: file.mimetype,
+    });
+
+    return callFastAPI('/parse_resume', formData, {
+        headers: { ...formData.getHeaders() },
+    });
+};
+
 const buildCareerGuidancePayload = (resume, bestJob) => ({
     resume: resume || {},
     target_role: bestJob?.job_title || bestJob?.title || 'target role',
@@ -44,8 +56,26 @@ router.get('/profile', protect, async (req, res) => {
     try {
         const resume = await Resume.findOne({ user: req.user._id })
             .sort({ createdAt: -1 })
-            .select('name email location cv_title cgpa summary skills education experience projects certifications languages profile_score updatedAt')
+            .select('name email phone location cv_title cgpa summary skills education experience projects research certifications languages github linkedin profile_score updatedAt')
             .lean();
+
+        let recommendedJobs = [];
+        if (resume) {
+            try {
+                const matchResponse = await callFastAPI('/match_jobs_engine', {
+                    skills: resume.skills || [],
+                    education: resume.education || [],
+                    experience: resume.experience || [],
+                    projects: resume.projects || [],
+                    research: resume.research || [],
+                    certifications: resume.certifications || [],
+                    summary: resume.summary || '',
+                });
+                recommendedJobs = matchResponse.data.job_matching_engine_results || [];
+            } catch (matchError) {
+                console.error('Profile job matching failed:', matchError.message);
+            }
+        }
 
         return res.status(200).json({
             success: true,
@@ -55,6 +85,7 @@ router.get('/profile', protect, async (req, res) => {
                 profileImage: req.user.profileImage || '',
             },
             resume,
+            recommended_jobs: recommendedJobs,
         });
     } catch (error) {
         console.error('Profile fetch failed:', error.message);
@@ -131,9 +162,9 @@ router.post('/profile-image', protect, handleProfileImageUpload, async (req, res
 });
 
 // --- FIXED: PIPELINE RECOMMENDATION LOGIC ---
-router.post('/jobs/recommend', async (req, res) => {
+router.post('/jobs/recommend', protect, async (req, res) => {
     try {
-        const targetUserId = req.user?._id || req.user?.id || req.body.userId || "6543210fedcba9876543210f";
+        const targetUserId = req.user._id;
         
         const resumeDoc = await Resume.findOne({ user: targetUserId }).sort({ createdAt: -1 });
         
@@ -152,6 +183,7 @@ router.post('/jobs/recommend', async (req, res) => {
                 education: resumeDoc.education || [],
                 experience: resumeDoc.experience || [],
                 projects: resumeDoc.projects || [],
+                research: resumeDoc.research || [],
                 certifications: resumeDoc.certifications || [],
                 summary: resumeDoc.summary || ""
             });
@@ -199,6 +231,23 @@ router.post('/upload', upload.single('resume'), async (req, res) => {
     try {
         if (!req.file) {
             return res.status(400).json({ message: 'No file uploaded' });
+        }
+
+        try {
+            const parsedResponse = await parseUploadedResume(req.file);
+            if (parsedResponse.data?.status === 'error' || parsedResponse.data?.is_cv === false) {
+                if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+                return res.status(422).json({
+                    success: false,
+                    message: parsedResponse.data?.message || 'This does not appear to be a CV or resume.',
+                });
+            }
+        } catch (error) {
+            if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+            return res.status(500).json({
+                success: false,
+                message: 'Could not validate this document as a CV. FastAPI parsing service may be offline.',
+            });
         }
 
         const targetUserId = req.user?._id || req.user?.id || req.body.userId || "6543210fedcba9876543210f";
@@ -253,6 +302,12 @@ router.post('/extract', upload.single('resume'), async (req, res) => {
         }
 
         const data = fastApiResponse.data;
+        if (data?.status === 'error' || data?.is_cv === false) {
+            return res.status(422).json({
+                success: false,
+                message: data?.message || 'This does not appear to be a CV or resume.',
+            });
+        }
         const targetUserId = req.user?._id || req.user?.id || req.body.userId || "6543210fedcba9876543210f";
 
         const scoreFromBestJob = (() => {
@@ -273,6 +328,7 @@ router.post('/extract', upload.single('resume'), async (req, res) => {
             email: data.email || "",
             github: data.github || "",
             linkedin: data.linkedin || "",
+            phone: data.phone || "",
             summary: data.summary || "",
             cv_title: data.cv_title || "",
             cgpa: data.cgpa || "",
@@ -281,6 +337,7 @@ router.post('/extract', upload.single('resume'), async (req, res) => {
             education: data.education || [],
             experience: data.experience || [],
             projects: data.projects || [],
+            research: data.research || [],
             certifications: data.certificates || data.certifications || [],
             languages: data.languages || []
         };
@@ -315,6 +372,7 @@ router.post('/extract', upload.single('resume'), async (req, res) => {
                 education: updatedFields.education,
                 experience: updatedFields.experience,
                 projects: updatedFields.projects,
+                research: updatedFields.research,
                 certifications: updatedFields.certifications,
                 summary: updatedFields.summary
             });
@@ -375,11 +433,14 @@ router.post('/gig/generate', async (req, res) => {
         });
         return res.status(200).json(gigResponse.data);
     } catch (error) {
-        console.error('Gig generation service failed:', error.message);
-        return res.status(502).json({
-            message: 'Gig generation service is offline.',
-            details: error.response?.data || error.message,
-        });
+        const details = error.response?.data?.detail
+            || error.response?.data?.error
+            || error.message;
+        const message = typeof details === 'string'
+            ? details
+            : 'Gemini gig generation failed. Check the AI service logs and try again.';
+        console.error('Gig generation failed:', message);
+        return res.status(error.response?.status || 502).json({ message });
     }
 });
 

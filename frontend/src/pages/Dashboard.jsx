@@ -159,9 +159,7 @@ function Dashboard() {
         </div>
         <nav className="sidebar-menu">
           <button className="active">Dashboard</button>
-          <button onClick={() => navigate("/upload-cv")}>Upload CV</button>
           <button onClick={() => navigate("/profile")}>Profile</button>
-          <button>Skills</button>
           <button onClick={() => navigate("/jobs")}>Job Matches</button>
           <button onClick={() => navigate("/gig-studio")}>Gig Studio</button>
           <button onClick={() => navigate("/career-guidance")}>Career Guidance</button>
@@ -177,7 +175,7 @@ function Dashboard() {
             <h1>Welcome Back </h1>
             <p>Track your resume, extracted skills and job recommendations.</p>
           </div>
-          <button className="dash-primary-btn" onClick={() => navigate("/upload-cv")}>
+          <button className="dash-primary-btn" onClick={() => setDashboardState("new")}>
             Upload New CV
           </button>
         </div>
@@ -221,31 +219,15 @@ function Dashboard() {
         )}
 
         {!loading && dashboardState === "new" && (
-          <div className="dashboard-grid">
-            <div className="dashboard-card large-card">
+          <div className="dashboard-grid dashboard-upload-layout">
+            <div className="dashboard-card dashboard-upload-card">
               <h2>Upload Your CV</h2>
               <p>Upload your resume in PDF or DOCX format to parse profile data attributes.</p>
               <UploadBox
                 inputId="dashboard-cv-upload"
-                compact
                 showExtractButton={true}
                 onExtractSuccess={(resumeData, jobMatches, guidanceData) => updateDashboardData(resumeData, jobMatches, guidanceData)}
               />
-            </div>
-            <div className="dashboard-card">
-              <h2>Add Skills Manually</h2>
-              <p>You can also add your important skills manually.</p>
-              <div className="manual-skill-box">
-                <span>React</span>
-                <span>Node.js</span>
-                <span>MongoDB</span>
-                <span>Express</span>
-              </div>
-              <button className="dash-secondary-btn">Save Skills</button>
-            </div>
-            <div className="dashboard-card empty-card">
-              <h2>No Recommendations Yet</h2>
-              <p>Upload your CV first to get AI-based job recommendations.</p>
             </div>
           </div>
         )}

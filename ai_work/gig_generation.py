@@ -3,7 +3,7 @@
 import json
 import os
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -175,11 +175,13 @@ def _extract_model_json_text(response_text: str) -> Dict[str, Any]:
     return json.loads(cleaned)
 
 
-def _generate_gig_with_gemini(resume: Dict[str, Any], skills: List[str], experience_level: str) -> Optional[Dict[str, Any]]:
+def _generate_gig_with_gemini(resume: Dict[str, Any], skills: List[str], experience_level: str) -> Dict[str, Any]:
     gemini_api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or GEMINI_API_KEY
     model_name = _resolve_gemini_model()
     if not gemini_api_key:
-        return None
+        raise RuntimeError(
+            "Gemini is not configured. Add GEMINI_API_KEY to ai_work/.env and restart the AI service."
+        )
     endpoint = f"{GEMINI_ENDPOINT}/{model_name}:generateContent?key={gemini_api_key}"
     prompt = f"""Create one freelance service gig from this extracted resume.
 Selected skills: {json.dumps(skills)}
@@ -211,24 +213,34 @@ Keep the description professional, specific, and under 80 words.
         generated = _extract_model_json_text(response_text)
         required_fields = ("title", "description", "category")
         if not all(isinstance(generated.get(field), str) and generated[field].strip() for field in required_fields):
-            return None
+            raise RuntimeError("Gemini returned incomplete gig data. Please try generating the gig again.")
         tags = generated.get("tags", skills)
         if not isinstance(tags, list):
             tags = skills
         cleaned_tags = _sanitize_generated_tags(tags, skills)
         description = generated["description"].strip()
-        if len(re.findall(r"\S+", description)) > 80:
-            return None
         return {
             "title": generated["title"].strip(), "description": description,
             "category": generated["category"].strip(), "tags": cleaned_tags,
         }
     except HTTPError as error:
-        print(f"Gemini gig generation failed with HTTP {error.code}.")
-        return None
-    except (URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError, KeyError, IndexError, TypeError) as error:
-        print(f"Gemini gig generation failed: {type(error).__name__}.")
-        return None
+        try:
+            error_payload = json.loads(error.read().decode("utf-8"))
+            provider_message = error_payload.get("error", {}).get("message", "")
+        except (json.JSONDecodeError, UnicodeDecodeError, AttributeError):
+            provider_message = ""
+        message = f"Gemini gig generation failed (HTTP {error.code})."
+        if provider_message:
+            message = f"{message} {provider_message}"
+        raise RuntimeError(message) from error
+    except (URLError, TimeoutError, OSError) as error:
+        raise RuntimeError(
+            f"Could not connect to Gemini for gig generation ({type(error).__name__}). Check the AI service network and retry."
+        ) from error
+    except (json.JSONDecodeError, KeyError, IndexError, TypeError, ValueError) as error:
+        raise RuntimeError(
+            f"Gemini returned an invalid gig response ({type(error).__name__}). Please try again."
+        ) from error
 
 
 def _fallback_gig_from_resume(resume: Dict[str, Any], skills: List[str], experience_level: str) -> Dict[str, Any]:
@@ -273,20 +285,13 @@ def generate_gig_from_resume(resume: Dict[str, Any]) -> Dict[str, Any]:
     price = calculate_gig_price(len(skills), len(projects), experience_level)
 
     gemini_api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or GEMINI_API_KEY
-    generated_gig = None
-    if gemini_api_key:
-        generated_gig = _generate_gig_with_gemini(resume, skills, experience_level)
-
-    if not generated_gig:
-        generated_gig = _fallback_gig_from_resume(resume, skills, experience_level)
+    if not gemini_api_key:
+        raise RuntimeError(
+            "Gemini is not configured. Add GEMINI_API_KEY to ai_work/.env and restart the AI service."
+        )
+    generated_gig = _generate_gig_with_gemini(resume, skills, experience_level)
 
     sanitized_tags = _sanitize_generated_tags(generated_gig.get("tags", skills), skills)
-
-    model_name = (
-        f"gemini:{_resolve_gemini_model()}"
-        if gemini_api_key and generated_gig
-        else "rule_based_fallback"
-    )
 
     return {
         "title": generated_gig["title"],
@@ -299,6 +304,6 @@ def generate_gig_from_resume(resume: Dict[str, Any]) -> Dict[str, Any]:
             "skills_used": skills,
             "projects_used": projects,
             "summary_used": _as_text(resume.get("summary", [])),
-            "generation_model": model_name,
+            "generation_model": f"gemini:{_resolve_gemini_model()}",
         },
     }

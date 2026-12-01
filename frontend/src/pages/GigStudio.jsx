@@ -66,7 +66,7 @@ function GigStudio() {
   };
   const handleGenerateGig = async () => {
     if (!resume) {
-      setError("Extract your CV first from Dashboard or Upload CV, then return here to generate the gig.");
+      setError("Extract your CV from the Dashboard, then return here to generate the gig.");
       return;
     }
 
@@ -102,7 +102,7 @@ function GigStudio() {
         <label htmlFor="gig-image" className="gig-image-picker"><FaImage /><span>{gigImage ? "Change cover image" : "Upload a meaningful cover image"}</span><input id="gig-image" type="file" accept="image/png,image/jpeg,image/webp" onChange={handleGigImageChange} /></label>
         <label htmlFor="gig-title">Gig title</label><input id="gig-title" value={gigTitle} onChange={(event) => setGigTitle(event.target.value)} />
         <label htmlFor="gig-description">Describe your service</label><textarea id="gig-description" rows="6" value={gigDescription} onChange={(event) => setGigDescription(event.target.value)} placeholder="Click Generate Gig to create this from your extracted resume" />
-        <button className="dash-primary-btn generate-btn" onClick={handleGenerateGig} disabled={loading}><FaMagic /> {loading ? "Generating..." : "Generate gig from CV"} <FaArrowRight /></button>
+        <button className="dash-primary-btn generate-btn" onClick={handleGenerateGig} disabled={loading}><FaMagic /> {loading ? "Generating with Gemini..." : "Generate gig with Gemini"} <FaArrowRight /></button>
       </section>
       <aside className="studio-card gig-preview"><div className="preview-top"><span>Live preview</span><span className="preview-dot">{gig ? "● Generated" : "● Waiting"}</span></div><div className={`gig-cover${gigImage ? " has-image" : ""}`} style={gigImage ? { backgroundImage: `linear-gradient(90deg, rgba(16, 42, 67, .92), rgba(16, 42, 67, .3)), url(${gigImage})` } : undefined}><span>GC</span><div><small>{gig?.category?.toUpperCase() || "RESUME-BASED SERVICE"}</small><strong>{gig ? "Your skills, packaged clearly." : "Choose your skills to build your gig."}</strong></div></div><h2>{gigTitle}</h2><p>{gigDescription || "Your generated gig description will appear here."}</p><div className="preview-tags">{selectedSkills.map((skill) => <span key={skill}><FaTag /> {skill}</span>)}</div><div className="price-row"><div><small>{gig ? `${experienceLabel(gig.experience_level)} experience` : "Formula price range"}</small><strong>{gig ? `$${gig.price.minimum} - $${gig.price.maximum}` : "Not calculated"}</strong></div><span>{gig ? `Recommended $${gig.price.recommended}` : "Generate from CV"}</span></div></aside>
     </div>

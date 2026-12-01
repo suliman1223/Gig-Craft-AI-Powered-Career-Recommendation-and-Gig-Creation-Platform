@@ -1,11 +1,10 @@
 import React from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
-import UploadCV from "./pages/UploadCV";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import ForgotPassword from "./pages/ForgotPassword";
@@ -35,14 +34,7 @@ function App() {
                             </ProtectedRoute>
                         }
                     />
-                    <Route
-                        path="/upload-cv"
-                        element={
-                            <ProtectedRoute>
-                                <UploadCV />
-                            </ProtectedRoute>
-                        }
-                    />
+                    <Route path="/upload-cv" element={<Navigate to="/dashboard" replace />} />
                     <Route path="/jobs" element={<ProtectedRoute><Jobs /></ProtectedRoute>} />
                     <Route path="/gig-studio" element={<ProtectedRoute><GigStudio /></ProtectedRoute>} />
                     <Route path="/career-guidance" element={<ProtectedRoute><CareerGuidance /></ProtectedRoute>} />

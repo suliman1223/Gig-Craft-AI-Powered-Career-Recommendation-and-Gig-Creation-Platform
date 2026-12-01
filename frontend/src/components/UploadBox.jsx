@@ -15,15 +15,18 @@ function UploadBox({
 
   const allowedTypes = [
     "application/pdf",
+    "application/msword",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/octet-stream",
   ];
 
   const handleFile = (file) => {
     if (!file) return;
 
-    if (!allowedTypes.includes(file.type)) {
+    const extension = file.name.toLowerCase().split(".").pop();
+    if (!allowedTypes.includes(file.type) || !["pdf", "doc", "docx"].includes(extension)) {
       setSelectedFile(null);
-      setError("Only PDF and DOCX files are allowed.");
+      setError("Only PDF, DOC, and DOCX CV files are allowed.");
       return;
     }
 
@@ -55,7 +58,9 @@ function UploadBox({
       console.log(result);
     } catch (err) {
       console.log(err);
-      alert(err.response?.data?.message || "Upload failed");
+      const message = err.response?.data?.message || "Upload failed";
+      setError(message);
+      alert(message);
     } finally {
       setLoading(false);
     }
@@ -87,6 +92,7 @@ function UploadBox({
     } catch (err) {
       console.error('Extract error', err);
       const errMsg = err.response?.data?.message || err.response?.data?.error || err.message || "Extraction failed";
+      setError(errMsg);
       alert(errMsg);
     } finally {
       setLoading(false);

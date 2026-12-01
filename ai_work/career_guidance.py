@@ -1181,6 +1181,16 @@ def generate_career_guidance(
         min(100, fit_score)
     )
 
+    if fit_score >= 50:
+        return _fallback_career_guidance(
+            resume,
+            target_role,
+            job_description,
+            requirements,
+            fit_score,
+            "Career guidance is not generated for fit scores of 50% or higher.",
+        )
+
     # --------------------------------------------------------
     # RAG RETRIEVAL
     # --------------------------------------------------------
